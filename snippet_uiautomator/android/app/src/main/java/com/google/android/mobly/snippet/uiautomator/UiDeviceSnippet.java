@@ -20,6 +20,7 @@ import static com.google.common.collect.ImmutableList.toImmutableList;
 
 import android.graphics.Point;
 import android.os.RemoteException;
+import android.view.MotionEvent.PointerCoords;
 import com.google.android.mobly.snippet.Snippet;
 import com.google.android.mobly.snippet.rpc.Rpc;
 import com.google.android.mobly.snippet.rpc.RpcOptional;
@@ -31,6 +32,7 @@ import com.google.android.mobly.snippet.uiautomator.selector.SelectorException;
 import com.google.android.mobly.snippet.util.Log;
 import com.google.common.collect.ImmutableList;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Method;
 import java.io.IOException;
 import java.io.OutputStream;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -250,6 +252,43 @@ public class UiDeviceSnippet implements Snippet {
               + " screen is already OFF.")
   public boolean sleep() {
     return tryToExecute(UiAutomator.getUiDevice()::sleep);
+  }
+
+  @Rpc(description = "Injects a multi-touch gesture.")
+  public boolean injectMultiTouch(JSONArray paths) throws JSONException {
+    PointerCoords[][] gesture = new PointerCoords[paths.length()][];
+    for (int i = 0; i < paths.length(); i++) {
+      JSONArray path = paths.getJSONArray(i);
+      gesture[i] = new PointerCoords[path.length()];
+      for (int j = 0; j < path.length(); j++) {
+        JSONObject point = path.getJSONObject(j);
+        PointerCoords coords = new PointerCoords();
+        coords.x = (float) point.getDouble("x");
+        coords.y = (float) point.getDouble("y");
+        coords.pressure = (float) point.optDouble("pressure", 1.0);
+        coords.size = (float) point.optDouble("size", 1.0);
+        gesture[i][j] = coords;
+      }
+    }
+
+    try {
+      androidx.test.uiautomator.UiDevice device = UiAutomator.getUiDevice();
+      Method getInteractionControllerMethod =
+          device.getClass().getDeclaredMethod("getInteractionController");
+      getInteractionControllerMethod.setAccessible(true);
+      Object interactionController = getInteractionControllerMethod.invoke(device);
+
+      Method performMultiPointerGestureMethod =
+          interactionController
+              .getClass()
+              .getDeclaredMethod("performMultiPointerGesture", PointerCoords[][].class);
+      performMultiPointerGestureMethod.setAccessible(true);
+      return (Boolean)
+          performMultiPointerGestureMethod.invoke(interactionController, (Object) gesture);
+    } catch (Exception e) {
+      Log.e("Failed to inject multi-touch gesture", e);
+      return false;
+    }
   }
 
   @Rpc(description = "Performs a swipe from one coordinate to another.")

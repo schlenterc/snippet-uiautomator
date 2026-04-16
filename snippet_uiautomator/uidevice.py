@@ -296,6 +296,30 @@ class UiDevice:
     """Clears the accessibility cache, applicable to sdk 34 or higher."""
     return self._ui.clearCache()
 
+  def inject_multi_touch(
+      self, paths: Sequence[Sequence[Union[constants.Point, Mapping[str, int]]]]
+  ) -> bool:
+    """Injects a multi-touch gesture.
+
+    Args:
+      paths: A sequence of paths, where each path is a sequence of points. Each
+        point can be a `constants.Point` object or a dictionary with 'x' and 'y'
+        keys, and optional 'pressure' and 'size' keys.
+
+    Returns:
+      True if operation succeeds, False otherwise.
+    """
+    json_paths = []
+    for path in paths:
+      json_path = []
+      for point in path:
+        if isinstance(point, constants.Point):
+          json_path.append(point.to_dict())
+        else:
+          json_path.append(point)
+      json_paths.append(json_path)
+    return self._ui.injectMultiTouch(json_paths)
+
   def click(self, x: int, y: int) -> bool:
     """Performs a click at arbitrary coordinates specified by the user.
 
